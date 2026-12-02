@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// 步骤 4 验收用：临时挂载 useWidgetDrag 演示页，验收后可替换
-import UseWidgetDragDemo from './composables/useWidgetDrag.demo.vue'
+// 步骤 5 验收用：临时挂载 WidgetShell 演示页，验收后可替换
+import WidgetShellDemo from './components/WidgetShell.demo.vue'
 </script>
 
 <template>
-  <UseWidgetDragDemo />
+  <WidgetShellDemo />
 </template>
