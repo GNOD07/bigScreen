@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
 import { useEChart } from '../../composables/useEChart'
+import { scaledFont } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 import type { EChartsOption } from '../../config/echarts'
 
@@ -52,20 +53,24 @@ const option = computed<EChartsOption>(() => {
           length: 8,
           lineStyle: { color: 'rgba(148, 163, 184, 0.45)' }
         },
-        axisLabel: { color: AXIS_COLOR, distance: 18, fontSize: 10 },
+        axisLabel: {
+          color: AXIS_COLOR,
+          distance: 18,
+          fontSize: scaledFont(props.widget, 10)
+        },
         pointer: { width: 4, itemStyle: { color: '#7dd3fc' } },
         anchor: { show: true, size: 8, itemStyle: { color: '#7dd3fc' } },
         title: {
           show: true,
           offsetCenter: [0, '72%'],
           color: AXIS_COLOR,
-          fontSize: 12
+          fontSize: scaledFont(props.widget, 12)
         },
         detail: {
           valueAnimation: true,
           offsetCenter: [0, '46%'],
           color: '#e0f2fe',
-          fontSize: 24,
+          fontSize: scaledFont(props.widget, 24),
           formatter: `{value}${unit}`
         },
         data: [{ value, name: first?.name ?? '指标' }]

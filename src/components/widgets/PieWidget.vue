@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
 import { useEChart } from '../../composables/useEChart'
+import { scaledFont } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 import type { EChartsOption } from '../../config/echarts'
 
@@ -40,7 +41,10 @@ const option = computed<EChartsOption>(() => {
       left: 'center',
       itemWidth: 10,
       itemHeight: 10,
-      textStyle: { color: AXIS_COLOR }
+      textStyle: {
+        color: AXIS_COLOR,
+        fontSize: scaledFont(props.widget, 12)
+      }
     },
     series: [
       {
@@ -49,7 +53,11 @@ const option = computed<EChartsOption>(() => {
         radius: '62%',
         center: ['50%', '46%'],
         data: pieData,
-        label: { color: TEXT_COLOR, formatter: '{b}\n{d}%' },
+        label: {
+          color: TEXT_COLOR,
+          fontSize: scaledFont(props.widget, 12),
+          formatter: '{b}\n{d}%'
+        },
         labelLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.5)' } },
         itemStyle: {
           borderColor: 'rgba(11, 18, 32, 0.85)',

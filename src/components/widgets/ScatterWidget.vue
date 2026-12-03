@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
 import { useEChart } from '../../composables/useEChart'
+import { scaledFont } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 import type { EChartsOption } from '../../config/echarts'
 
@@ -41,7 +42,14 @@ const option = computed<EChartsOption>(() => {
       }
     },
     legend: hasLegend
-      ? { top: 0, right: 8, textStyle: { color: AXIS_COLOR } }
+      ? {
+          top: 0,
+          right: 8,
+          textStyle: {
+            color: AXIS_COLOR,
+            fontSize: scaledFont(props.widget, 12)
+          }
+        }
       : undefined,
     grid: {
       left: 8,
@@ -53,13 +61,19 @@ const option = computed<EChartsOption>(() => {
     xAxis: {
       type: 'category',
       data: categories,
-      axisLabel: { color: AXIS_COLOR },
+      axisLabel: {
+        color: AXIS_COLOR,
+        fontSize: scaledFont(props.widget, 12)
+      },
       axisTick: { show: false },
       axisLine: { lineStyle: { color: AXIS_LINE_COLOR } }
     },
     yAxis: {
       type: 'value',
-      axisLabel: { color: AXIS_COLOR },
+      axisLabel: {
+        color: AXIS_COLOR,
+        fontSize: scaledFont(props.widget, 12)
+      },
       splitLine: { lineStyle: { color: SPLIT_LINE_COLOR } }
     },
     series: series.map((item) => ({

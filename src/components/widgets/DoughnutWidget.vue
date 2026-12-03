@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
 import { useEChart } from '../../composables/useEChart'
+import { scaledFont } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 import type { EChartsOption } from '../../config/echarts'
 
@@ -39,7 +40,10 @@ const option = computed<EChartsOption>(() => {
       left: 'center',
       itemWidth: 9,
       itemHeight: 9,
-      textStyle: { color: AXIS_COLOR, fontSize: 11 }
+      textStyle: {
+        color: AXIS_COLOR,
+        fontSize: scaledFont(props.widget, 11)
+      }
     },
     series: [
       {

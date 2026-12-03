@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
 import { useEChart } from '../../composables/useEChart'
+import { scaledFont } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 import type { EChartsOption } from '../../config/echarts'
 
@@ -48,7 +49,10 @@ const option = computed<EChartsOption>(() => {
       type: 'category',
       data: categories,
       splitArea: { show: true },
-      axisLabel: { color: AXIS_COLOR },
+      axisLabel: {
+        color: AXIS_COLOR,
+        fontSize: scaledFont(props.widget, 12)
+      },
       axisTick: { show: false },
       axisLine: { lineStyle: { color: AXIS_LINE_COLOR } }
     },
@@ -56,7 +60,10 @@ const option = computed<EChartsOption>(() => {
       type: 'category',
       data: seriesNames,
       splitArea: { show: true },
-      axisLabel: { color: AXIS_COLOR },
+      axisLabel: {
+        color: AXIS_COLOR,
+        fontSize: scaledFont(props.widget, 12)
+      },
       axisTick: { show: false },
       axisLine: { lineStyle: { color: AXIS_LINE_COLOR } }
     },
@@ -72,7 +79,10 @@ const option = computed<EChartsOption>(() => {
       inRange: {
         color: ['#0d1b3a', '#1d4ed8', '#38bdf8', '#fbbf24']
       },
-      textStyle: { color: AXIS_COLOR, fontSize: 10 }
+      textStyle: {
+        color: AXIS_COLOR,
+        fontSize: scaledFont(props.widget, 10)
+      }
     },
     series: [
       {

@@ -6,6 +6,7 @@
 import { computed, ref } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
 import { useEChart } from '../../composables/useEChart'
+import { scaledFont } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 import type { EChartsOption } from '../../config/echarts'
 
@@ -31,13 +32,23 @@ const option = computed<EChartsOption>(() => {
     color: PALETTE,
     tooltip: { trigger: 'item' },
     legend: hasLegend
-      ? { top: 0, right: 8, textStyle: { color: AXIS_COLOR } }
+      ? {
+          top: 0,
+          right: 8,
+          textStyle: {
+            color: AXIS_COLOR,
+            fontSize: scaledFont(props.widget, 12)
+          }
+        }
       : undefined,
     radar: {
       center: ['50%', '55%'],
       radius: '60%',
       indicator: categories.map((name) => ({ name, max: indicatorMax })),
-      axisName: { color: AXIS_COLOR, fontSize: 11 },
+      axisName: {
+        color: AXIS_COLOR,
+        fontSize: scaledFont(props.widget, 11)
+      },
       axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.25)' } },
       splitLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.2)' } },
       splitArea: {
