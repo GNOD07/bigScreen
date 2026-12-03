@@ -4,6 +4,7 @@
  */
 import { computed } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
+import { resolvedFontSize } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 
 const props = defineProps<{
@@ -33,11 +34,13 @@ const displayValue = computed(() => {
   if (typeof value === 'string' && value) return value
   return '--'
 })
+
+const fontSize = computed(() => resolvedFontSize(props.widget, 16))
 </script>
 
 <template>
   <WidgetShell :widget="widget">
-    <div class="number-widget">
+    <div class="number-widget" :style="{ fontSize: `${fontSize}px` }">
       <p v-if="label" class="number-widget__label">{{ label }}</p>
       <p class="number-widget__value">
         <span class="number-widget__number">{{ displayValue }}</span>

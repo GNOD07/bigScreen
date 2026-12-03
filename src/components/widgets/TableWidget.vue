@@ -4,6 +4,7 @@
  */
 import { computed } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
+import { resolvedFontSize } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 
 const props = defineProps<{
@@ -27,11 +28,13 @@ const rows = computed<string[][]>(() => {
     .filter((row): row is unknown[] => Array.isArray(row))
     .map((row) => row.map((cell) => (cell === null || cell === undefined ? '' : String(cell))))
 })
+
+const fontSize = computed(() => resolvedFontSize(props.widget, 16))
 </script>
 
 <template>
   <WidgetShell :widget="widget">
-    <div class="table-widget">
+    <div class="table-widget" :style="{ fontSize: `${fontSize}px` }">
       <table v-if="columns.length > 0 && rows.length > 0">
         <thead>
           <tr>

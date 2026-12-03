@@ -4,6 +4,7 @@
  */
 import { computed } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
+import { resolvedFontSize } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 
 const props = defineProps<{
@@ -20,11 +21,13 @@ const alt = computed(() => {
   const value = props.data.raw.alt
   return typeof value === 'string' ? value : ''
 })
+
+const fontSize = computed(() => resolvedFontSize(props.widget, 16))
 </script>
 
 <template>
   <WidgetShell :widget="widget">
-    <div class="image-widget">
+    <div class="image-widget" :style="{ fontSize: `${fontSize}px` }">
       <img v-if="url" class="image-widget__img" :src="url" :alt="alt" />
       <p v-else class="image-widget__empty">暂无图片数据</p>
     </div>

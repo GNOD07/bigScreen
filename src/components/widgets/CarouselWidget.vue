@@ -4,6 +4,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
+import { resolvedFontSize } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 
 const props = defineProps<{
@@ -28,6 +29,8 @@ const items = computed<CarouselItem[]>(() => {
     return [{ url, title }]
   })
 })
+
+const fontSize = computed(() => resolvedFontSize(props.widget, 16))
 
 const index = ref(0)
 const current = computed(() => items.value[index.value] ?? null)
@@ -62,7 +65,7 @@ const goTo = (target: number) => {
 
 <template>
   <WidgetShell :widget="widget">
-    <div class="carousel-widget">
+    <div class="carousel-widget" :style="{ fontSize: `${fontSize}px` }">
       <template v-if="current">
         <img class="carousel-widget__img" :src="current.url" :alt="current.title" />
         <p v-if="current.title" class="carousel-widget__title">{{ current.title }}</p>

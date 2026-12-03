@@ -4,6 +4,7 @@
  */
 import { computed } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
+import { resolvedFontSize } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 
 const props = defineProps<{
@@ -24,11 +25,13 @@ const justifyContent = computed(() => {
   if (align === 'right') return 'flex-end'
   return 'flex-start'
 })
+
+const fontSize = computed(() => resolvedFontSize(props.widget, 16))
 </script>
 
 <template>
   <WidgetShell :widget="widget">
-    <div class="text-widget" :style="{ justifyContent }">
+    <div class="text-widget" :style="{ justifyContent, fontSize: `${fontSize}px` }">
       <p class="text-widget__body">{{ content }}</p>
     </div>
   </WidgetShell>

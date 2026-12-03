@@ -28,3 +28,23 @@ export function scaledFont(widget: Widget, base: number): number {
 
   return Math.round(base * scale)
 }
+
+/**
+ * 信息类 DOM 文字的计算字号。
+ * styleConfig.fontSize 为基准字号，未配置时使用组件默认基准；
+ * private.lockFontSize 为 true 时固定为基准字号，不随组件尺寸缩放。
+ */
+export function resolvedFontSize(widget: Widget, fallback: number): number {
+  const configured = widget.styleConfig.fontSize
+  const base =
+    typeof configured === 'number' &&
+    Number.isFinite(configured) &&
+    configured > 0
+      ? configured
+      : fallback
+
+  const privateStyle = widget.styleConfig.private ?? {}
+  if (privateStyle.lockFontSize === true) return base
+
+  return scaledFont(widget, base)
+}

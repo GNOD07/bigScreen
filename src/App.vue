@@ -1,6 +1,9 @@
 <script setup lang="ts">
-// 步骤 7 验收：挂载编辑器画布，预置 4 个组件（2 图表 + 1 文本 + 1 表格）
+// 步骤 8 验收：编辑器画布与属性面板同屏显示
+import { computed } from 'vue'
 import EditorCanvas from './components/EditorCanvas.vue'
+import PropertyPanel from './components/PropertyPanel.vue'
+import { Z_INDEX } from './constants/zIndex'
 import { useScreenStore } from './stores/screen'
 
 const screenStore = useScreenStore()
@@ -16,6 +19,13 @@ if (screenStore.widgets.length === 0) {
   screenStore.selectWidget(screenStore.widgets[0].id)
 }
 
+/** 画布尺寸由 store 驱动；导入整屏 JSON 后会更新 */
+const screenConfig = computed(() => ({
+  width: screenStore.screenWidth,
+  height: screenStore.screenHeight,
+  background: { color: '#0b1a3a' }
+}))
+
 /** 切换当前选中组件的锁定状态 */
 const toggleSelectedLocked = () => {
   if (screenStore.selectedId) {
@@ -25,25 +35,36 @@ const toggleSelectedLocked = () => {
 </script>
 
 <template>
-  <div class="app-editor">
-    <EditorCanvas />
-    <div class="app-toolbar">
-      <button
-        type="button"
-        class="app-btn"
-        :disabled="!screenStore.selectedId"
-        @click="toggleSelectedLocked"
-      >
-        锁定/解锁选中组件
-      </button>
+  <div class="app-layout">
+    <div class="app-editor">
+      <EditorCanvas :screen="screenConfig" />
+      <div class="app-toolbar" :style="{ zIndex: Z_INDEX.TOOLBAR }">
+        <button
+          type="button"
+          class="app-btn"
+          :disabled="!screenStore.selectedId"
+          @click="toggleSelectedLocked"
+        >
+          锁定/解锁选中组件
+        </button>
+      </div>
     </div>
+    <PropertyPanel />
   </div>
 </template>
 
 <style scoped>
+.app-layout {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  background: #0b1220;
+}
+
 .app-editor {
   position: relative;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 100%;
 }
 
@@ -51,7 +72,6 @@ const toggleSelectedLocked = () => {
   position: absolute;
   top: 16px;
   left: 16px;
-  z-index: 1000;
 }
 
 .app-btn {

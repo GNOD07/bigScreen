@@ -4,6 +4,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
+import { resolvedFontSize } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 
 const props = defineProps<{
@@ -44,11 +45,13 @@ const dateText = computed(() => {
   const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${weekdays[date.getDay()]}`
 })
+
+const fontSize = computed(() => resolvedFontSize(props.widget, 16))
 </script>
 
 <template>
   <WidgetShell :widget="widget">
-    <div class="clock-widget">
+    <div class="clock-widget" :style="{ fontSize: `${fontSize}px` }">
       <p v-if="caption" class="clock-widget__caption">{{ caption }}</p>
       <p class="clock-widget__time">{{ timeText }}</p>
       <p class="clock-widget__date">{{ dateText }}</p>

@@ -7,6 +7,7 @@
 import { computed, ref, type CSSProperties } from 'vue'
 import { storeToRefs } from 'pinia'
 import EditorWidget from './EditorWidget.vue'
+import { Z_INDEX } from '../constants/zIndex'
 import {
   DESIGN_HEIGHT,
   DESIGN_WIDTH,
@@ -262,7 +263,8 @@ const selectionStyle = computed<CSSProperties | undefined>(() => {
     left: `${item.x}px`,
     top: `${item.y}px`,
     width: `${item.w}px`,
-    height: `${item.h}px`
+    height: `${item.h}px`,
+    zIndex: Z_INDEX.SELECTION
   }
 })
 </script>
@@ -313,7 +315,6 @@ const selectionStyle = computed<CSSProperties | undefined>(() => {
 
 .editor-selection {
   position: absolute;
-  z-index: 999;
   pointer-events: none;
   border: 2px solid #38bdf8;
   box-shadow:

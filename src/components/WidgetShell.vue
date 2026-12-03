@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, type CSSProperties } from 'vue'
+import { Z_INDEX } from '../constants/zIndex'
 import type { Widget } from '../types/schema'
 
 const props = defineProps<{
@@ -91,7 +92,13 @@ const shellStyle = computed<CSSProperties>(() => {
     <div class="widget-shell__content">
       <slot />
     </div>
-    <span v-if="widget.locked" class="widget-shell__lock">锁定</span>
+    <span
+      v-if="widget.locked"
+      class="widget-shell__lock"
+      :style="{ zIndex: Z_INDEX.WIDGET }"
+    >
+      锁定
+    </span>
   </div>
 </template>
 
@@ -128,7 +135,6 @@ const shellStyle = computed<CSSProperties>(() => {
   position: absolute;
   top: 16px;
   right: 16px;
-  z-index: 1;
   padding: 2px 8px;
   font-size: 12px;
   line-height: 18px;

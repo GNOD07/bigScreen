@@ -4,6 +4,7 @@
  */
 import { computed } from 'vue'
 import WidgetShell from '../WidgetShell.vue'
+import { resolvedFontSize } from '../../utils/chartFont'
 import type { AdapterResult, Widget } from '../../types/schema'
 
 const props = defineProps<{
@@ -29,11 +30,13 @@ const max = computed(() => {
 const percent = computed(() =>
   Math.min(100, Math.max(0, Math.round((value.value / max.value) * 100)))
 )
+
+const fontSize = computed(() => resolvedFontSize(props.widget, 16))
 </script>
 
 <template>
   <WidgetShell :widget="widget">
-    <div class="progress-widget">
+    <div class="progress-widget" :style="{ fontSize: `${fontSize}px` }">
       <div class="progress-widget__head">
         <span class="progress-widget__label">{{ label }}</span>
         <span class="progress-widget__percent">{{ percent }}%</span>

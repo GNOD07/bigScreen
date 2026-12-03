@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import WidgetShell from './WidgetShell.vue'
+import { Z_INDEX } from '../constants/zIndex'
 import { useCanvasScale } from '../composables/useCanvasScale'
 import type { Widget } from '../types/schema'
 
@@ -288,7 +289,9 @@ const clearBorder = () => {
     </aside>
 
     <main ref="containerRef" class="demo-preview">
-      <div class="demo-preview-meta">scale = {{ scale.toFixed(4) }}</div>
+      <div class="demo-preview-meta" :style="{ zIndex: Z_INDEX.TOOLBAR }">
+        scale = {{ scale.toFixed(4) }}
+      </div>
       <div class="demo-screen" :style="screenStyle">
         <WidgetShell :widget="widget">
           <div class="demo-content">
@@ -444,7 +447,6 @@ const clearBorder = () => {
   position: absolute;
   top: 12px;
   left: 12px;
-  z-index: 2;
   padding: 4px 10px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
