@@ -11,6 +11,14 @@ const props = defineProps<{
  * 冻结的 StyleConfig 没有 backgroundImage / fontFamily / borderImage 字段，
  * 因此 private 统一按 Record<string, unknown> 访问，避免直接字段访问导致 TS 报错。
  */
+/** 可选标题：只从 private 扩展字段读取，不进冻结 Schema */
+const title = computed(() => {
+  const privateStyle = (props.widget.styleConfig.private ?? {}) as Record<string, unknown>
+  return typeof privateStyle.title === 'string' && privateStyle.title
+    ? privateStyle.title
+    : ''
+})
+
 const shellStyle = computed<CSSProperties>(() => {
   const style = props.widget.styleConfig
   const privateStyle = (style.private ?? {}) as Record<string, unknown>
@@ -79,6 +87,7 @@ const shellStyle = computed<CSSProperties>(() => {
 
 <template>
   <div class="widget-shell" :style="shellStyle">
+    <div v-if="title" class="widget-shell__title">{{ title }}</div>
     <div class="widget-shell__content">
       <slot />
     </div>
@@ -88,12 +97,30 @@ const shellStyle = computed<CSSProperties>(() => {
 
 <style scoped>
 .widget-shell {
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
 }
 
+.widget-shell__title {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 12px;
+  overflow: hidden;
+  font-size: 0.9em;
+  line-height: 32px;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.92;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+}
+
 .widget-shell__content {
+  flex: 1 1 auto;
   width: 100%;
-  height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 
