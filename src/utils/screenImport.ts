@@ -9,6 +9,8 @@ import type {
 
 /** 通过校验的整屏数据（只保留画布需要的字段） */
 export interface ImportedScreen {
+  id: string
+  name: string
   width: number
   height: number
   widgets: Widget[]
@@ -155,6 +157,8 @@ export function parseScreenJson(text: string): ScreenParseResult {
   return {
     ok: true,
     screen: {
+      id: raw.id as string,
+      name: raw.name as string,
       width: raw.width as number,
       height: raw.height as number,
       widgets

@@ -1,10 +1,17 @@
 <script setup lang="ts">
 /**
- * 步骤 7：编辑器画布集成。
- * 复用 useCanvasScale 做 1920x1080 设计稿自适应，遍历 store.widgets，
- * 按注册表渲染组件；拖拽/缩放由 EditorWidget 内的 useWidgetDrag 写回 store。
+ * 编辑器画布：1920x1080 设计稿自适应，遍历 store.widgets 渲染组件。
+ * 步骤 11 起数据统一由 dataAdapter.fetchWidgetData 按每个组件的 dataConfig 拉取，
+ * rest 模式按 refreshInterval 轮询；图表类消费 normalized，信息类消费 raw。
  */
-import { computed, ref, type CSSProperties } from 'vue'
+import {
+  computed,
+  onUnmounted,
+  reactive,
+  ref,
+  watch,
+  type CSSProperties
+} from 'vue'
 import { storeToRefs } from 'pinia'
 import EditorWidget from './EditorWidget.vue'
 import { Z_INDEX } from '../constants/zIndex'
@@ -13,12 +20,9 @@ import {
   DESIGN_WIDTH,
   useCanvasScale
 } from '../composables/useCanvasScale'
+import { fetchWidgetData } from '../composables/dataAdapter'
 import { useScreenStore } from '../stores/screen'
-import type {
-  AdapterResult,
-  ScreenConfig,
-  WidgetType
-} from '../types/schema'
+import type { AdapterResult, ScreenConfig, Widget } from '../types/schema'
 
 const props = withDefaults(
   defineProps<{
@@ -34,204 +38,122 @@ const props = withDefaults(
   }
 )
 
-// ------- 手工示例数据（与步骤 6 验证页一致，步骤 9 由 dataAdapter 替换） -------
-
-const trendData: AdapterResult = {
-  normalized: {
-    categories: ['1月', '2月', '3月', '4月', '5月', '6月'],
-    series: [
-      { name: '销售额', values: [120, 156, 138, 190, 172, 210], unit: '万元' },
-      { name: '目标', values: [130, 150, 160, 180, 190, 200], unit: '万元' }
-    ]
-  },
-  raw: {}
-}
-
-const shareData: AdapterResult = {
-  normalized: {
-    categories: ['直销', '分销', '代理商', '线上', '其他'],
-    series: [{ name: '销售占比', values: [35, 25, 18, 14, 8], unit: '%' }]
-  },
-  raw: {}
-}
-
-const scatterData: AdapterResult = {
-  normalized: {
-    categories: ['1月', '2月', '3月', '4月', '5月', '6月'],
-    series: [
-      { name: '完成率', values: [82, 91, 76, 88, 95, 71], unit: '分' },
-      { name: '满意度', values: [70, 85, 80, 92, 78, 84], unit: '分' }
-    ]
-  },
-  raw: {}
-}
-
-const radarData: AdapterResult = {
-  normalized: {
-    categories: ['销售', '服务', '交付', '创新', '效率', '成本'],
-    series: [
-      { name: '本季度', values: [85, 92, 78, 65, 88, 70], unit: '分' },
-      { name: '上季度', values: [75, 88, 70, 60, 80, 65], unit: '分' }
-    ]
-  },
-  raw: {}
-}
-
-const gaugeData: AdapterResult = {
-  normalized: {
-    categories: ['完成率'],
-    series: [{ name: '完成率', values: [68], unit: '%' }]
-  },
-  raw: {}
-}
-
-const funnelData: AdapterResult = {
-  normalized: {
-    categories: ['曝光', '点击', '加购', '下单', '支付'],
-    series: [{ name: '转化人数', values: [1000, 720, 460, 260, 140], unit: '人' }]
-  },
-  raw: {}
-}
-
-const heatmapData: AdapterResult = {
-  normalized: {
-    categories: ['1月', '2月', '3月', '4月', '5月', '6月'],
-    series: [
-      { name: '华东', values: [12, 18, 9, 22, 16, 25], unit: '单' },
-      { name: '华南', values: [8, 14, 12, 18, 11, 20], unit: '单' },
-      { name: '华北', values: [6, 9, 15, 12, 19, 14], unit: '单' }
-    ]
-  },
-  raw: {}
-}
-
-const treemapData: AdapterResult = {
-  normalized: {
-    categories: ['华东', '华南', '华北', '西南', '东北', '西北'],
-    series: [{ name: '销售额', values: [320, 280, 240, 190, 150, 120], unit: '万元' }]
-  },
-  raw: {}
-}
-
-const stackedBarData: AdapterResult = {
-  normalized: {
-    categories: ['1月', '2月', '3月', '4月', '5月', '6月'],
-    series: [
-      { name: '线上', values: [50, 62, 70, 80, 90, 110], unit: '万元' },
-      { name: '线下', values: [40, 46, 52, 58, 64, 72], unit: '万元' },
-      { name: '代理', values: [20, 24, 28, 32, 36, 40], unit: '万元' }
-    ]
-  },
-  raw: {}
-}
-
-const textData: AdapterResult = {
-  normalized: { categories: [], series: [] },
-  raw: { content: '销售运营驾驶舱\n实时数据总览' }
-}
-
-const numberData: AdapterResult = {
-  normalized: { categories: [], series: [] },
-  raw: {
-    label: '累计销售额',
-    value: 1234.5,
-    unit: '万元',
-    description: '较上季度 +18.6%'
-  }
-}
-
-const clockData: AdapterResult = {
-  normalized: { categories: [], series: [] },
-  raw: { label: '系统时间' }
-}
-
-const tableData: AdapterResult = {
-  normalized: { categories: [], series: [] },
-  raw: {
-    columns: ['区域', '销售额', '同比'],
-    rows: [
-      ['华东', '320', '+12%'],
-      ['华南', '280', '+8%'],
-      ['华北', '240', '-3%'],
-      ['西南', '190', '+5%']
-    ]
-  }
-}
-
-const progressData: AdapterResult = {
-  normalized: { categories: [], series: [] },
-  raw: { label: '年度目标完成率', value: 68, max: 100 }
-}
-
-// 示例图片（内联 SVG，避免外部资源依赖）
-const makeImage = (from: string, to: string, label: string) =>
-  `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360">
-  <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="${from}"/>
-      <stop offset="1" stop-color="${to}"/>
-    </linearGradient>
-  </defs>
-  <rect width="640" height="360" fill="url(#g)"/>
-  <circle cx="520" cy="80" r="120" fill="rgba(255,255,255,0.12)"/>
-  <text x="320" y="200" text-anchor="middle" fill="#ffffff" font-size="44" font-family="sans-serif">${label}</text>
-</svg>
-`)}`
-
-const sampleImageA = makeImage('#0ea5e9', '#1e3a8a', '华东区域')
-const sampleImageB = makeImage('#a78bfa', '#4c1d95', '华南区域')
-const sampleImageC = makeImage('#34d399', '#065f46', '华北区域')
-
-const imageData: AdapterResult = {
-  normalized: { categories: [], series: [] },
-  raw: { url: sampleImageA, alt: '华东区域示例图片' }
-}
-
-const carouselData: AdapterResult = {
-  normalized: { categories: [], series: [] },
-  raw: {
-    items: [
-      { url: sampleImageA, title: '华东区域' },
-      { url: sampleImageB, title: '华南区域' },
-      { url: sampleImageC, title: '华北区域' }
-    ]
-  }
-}
-
-const decorData: AdapterResult = {
-  normalized: { categories: [], series: [] },
-  raw: {}
-}
-
-/** 类型 → 示例数据，保证 20 种组件都有可渲染的数据 */
-const sampleData: Record<WidgetType, AdapterResult> = {
-  bar: trendData,
-  line: trendData,
-  area: trendData,
-  pie: shareData,
-  doughnut: shareData,
-  scatter: scatterData,
-  radar: radarData,
-  gauge: gaugeData,
-  funnel: funnelData,
-  heatmap: heatmapData,
-  treemap: treemapData,
-  stackedBar: stackedBarData,
-  text: textData,
-  number: numberData,
-  clock: clockData,
-  table: tableData,
-  progress: progressData,
-  image: imageData,
-  carousel: carouselData,
-  decor: decorData
-}
-
 // ------- store 与画布缩放 -------
 
 const screenStore = useScreenStore()
 const { widgets, selectedId } = storeToRefs(screenStore)
+
+// ------- 数据链路：widget.id → AdapterResult -------
+
+/** 空结果：没有数据时组件显示空态，不回退任何手工示例数据 */
+const emptyAdapterResult = (): AdapterResult => ({
+  normalized: { categories: [], series: [] },
+  raw: {}
+})
+
+/** 组件 id → 适配器结果，模板据此渲染 */
+const widgetData = reactive<Record<string, AdapterResult>>({})
+
+/** 组件 id → dataConfig 序列化签名，只有配置真的变化才重新请求 */
+const configSignatures = new Map<string, string>()
+
+/** 组件 id → 轮询定时器（rest 模式 refreshInterval > 0 时创建） */
+const pollTimers = new Map<string, ReturnType<typeof setInterval>>()
+
+/** 组件 id → 最新请求序号，防止旧响应覆盖新配置的结果 */
+const requestSeqs = new Map<string, number>()
+
+const clearPollTimer = (id: string) => {
+  const timer = pollTimers.get(id)
+  if (timer !== undefined) {
+    clearInterval(timer)
+    pollTimers.delete(id)
+  }
+}
+
+const loadWidgetData = async (widget: Widget) => {
+  const id = widget.id
+  const seq = (requestSeqs.get(id) ?? 0) + 1
+  requestSeqs.set(id, seq)
+
+  let result: AdapterResult
+  try {
+    result = await fetchWidgetData(widget.dataConfig)
+  } catch {
+    // 适配器内部已处理接口失败回退，这里只兜底未预期异常
+    result = emptyAdapterResult()
+  }
+
+  // 请求期间组件被移除或 dataConfig 再次变化：丢弃过期结果
+  if (requestSeqs.get(id) !== seq) return
+  widgetData[id] = result
+}
+
+const startPolling = (widget: Widget) => {
+  const config = widget.dataConfig
+  if (
+    config.mode !== 'rest' ||
+    !Number.isFinite(config.refreshInterval) ||
+    config.refreshInterval <= 0
+  ) {
+    return
+  }
+
+  const intervalMs = config.refreshInterval * 1000
+  pollTimers.set(
+    widget.id,
+    setInterval(() => {
+      void loadWidgetData(widget)
+    }, intervalMs)
+  )
+}
+
+/** 清理已移除组件的状态，并重新拉取 id 或 dataConfig 发生变化的组件 */
+const syncAllWidgets = () => {
+  const alive = new Set(widgets.value.map((widget) => widget.id))
+
+  for (const id of [...pollTimers.keys()]) {
+    if (!alive.has(id)) clearPollTimer(id)
+  }
+  for (const id of [...configSignatures.keys()]) {
+    if (!alive.has(id)) configSignatures.delete(id)
+  }
+  for (const id of [...requestSeqs.keys()]) {
+    if (!alive.has(id)) requestSeqs.delete(id)
+  }
+  for (const id of Object.keys(widgetData)) {
+    if (!alive.has(id)) delete widgetData[id]
+  }
+
+  for (const widget of widgets.value) {
+    const signature = JSON.stringify(widget.dataConfig)
+    if (configSignatures.get(widget.id) === signature) continue
+    configSignatures.set(widget.id, signature)
+    // dataConfig 变化时先清掉旧轮询，再按新配置请求并重建定时器
+    clearPollTimer(widget.id)
+    void loadWidgetData(widget)
+    startPolling(widget)
+  }
+}
+
+// 只追踪 id 与 dataConfig：拖拽修改 x/y 不会触发重新请求；
+// deep 让 dataConfig 内部字段变化也能被发现，immediate 负责首屏加载。
+watch(
+  () =>
+    widgets.value.map((widget) => ({
+      id: widget.id,
+      dataConfig: widget.dataConfig
+    })),
+  syncAllWidgets,
+  { deep: true, immediate: true }
+)
+
+onUnmounted(() => {
+  for (const id of [...pollTimers.keys()]) clearPollTimer(id)
+  requestSeqs.clear()
+})
+
+// ------- 画布缩放与选中状态 -------
 
 const containerRef = ref<HTMLElement | null>(null)
 const { scale, screenStyle } = useCanvasScale(
@@ -276,7 +198,7 @@ const selectionStyle = computed<CSSProperties | undefined>(() => {
         v-for="widget in widgets"
         :key="widget.id"
         :widget="widget"
-        :data="sampleData[widget.type]"
+        :data="widgetData[widget.id] ?? emptyAdapterResult()"
         :scale="scale"
         :screen-width="screen.width"
         :screen-height="screen.height"

@@ -483,7 +483,7 @@ const confirmImport = () => {
         </template>
 
         <p class="pp-hint">
-          数据配置已写入 store；画布当前使用示例数据，步骤 9 接入 dataAdapter 后生效。
+          数据配置已写入 store；画布会按当前配置自动拉取数据，rest 模式按刷新间隔轮询。
         </p>
       </section>
 

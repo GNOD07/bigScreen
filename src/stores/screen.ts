@@ -1,7 +1,10 @@
 import { defineStore } from 'pinia'
 import type {
   DataConfig,
+  ScreenBackground,
+  ScreenConfig,
   StyleConfig,
+  ThemeMode,
   Widget,
   WidgetType
 } from '../types/schema'
@@ -20,6 +23,48 @@ const DEFAULT_STYLE: StyleConfig = {
 /** 新组件的默认逻辑尺寸 */
 const DEFAULT_W = 560
 const DEFAULT_H = 320
+
+/** 后端 /api/screens 列表项（只含元信息，不含整份 config） */
+export interface ScreenMeta {
+  id: string
+  name: string
+  updatedAt?: string
+}
+
+/**
+ * 按组件类型给出默认数据配置，保证新增/预置组件首屏能出图。
+ * 只设置默认值，用户仍可在属性面板里自由修改。
+ */
+const defaultDataConfig = (type: WidgetType): DataConfig => {
+  switch (type) {
+    case 'bar':
+      return { mode: 'demo', source: 'builtin', builtinKey: 'sales_trend' }
+    case 'pie':
+      return { mode: 'demo', source: 'builtin', builtinKey: 'sales_rank_top10' }
+    case 'text':
+      return {
+        mode: 'demo',
+        source: 'json',
+        json: { content: '销售运营驾驶舱' }
+      }
+    case 'table':
+      return {
+        mode: 'demo',
+        source: 'json',
+        json: {
+          columns: ['区域', '销售额', '同比'],
+          rows: [
+            ['华东', '320', '+12%'],
+            ['华南', '280', '+8%'],
+            ['华北', '240', '-3%'],
+            ['西南', '190', '+5%']
+          ]
+        }
+      }
+    default:
+      return { mode: 'demo', source: 'builtin', builtinKey: 'sales_trend' }
+  }
+}
 
 /** localStorage 键名：只保存编辑器状态，不保存示例数据 */
 const STORAGE_KEY = 'bigscreen-editor-state'
@@ -48,8 +93,8 @@ const createWidget = (type: WidgetType, index: number): Widget => {
     z: index + 1,
     locked: false,
     styleConfig: { ...DEFAULT_STYLE },
-    // 步骤 7 只做画布集成，数据由 EditorCanvas 的示例数据提供
-    dataConfig: { mode: 'demo', source: 'builtin', builtinKey: 'sales_trend' }
+    // 步骤 11 起由 EditorCanvas 按 dataConfig 拉数，默认值保证首屏能出图
+    dataConfig: defaultDataConfig(type)
   }
 }
 
@@ -58,9 +103,17 @@ export const useScreenStore = defineStore('screen', {
   state: () => ({
     widgets: [] as Widget[],
     selectedId: null as string | null,
-    // 画布设计稿尺寸，导入整屏 JSON 时更新
+    // 画布设计稿尺寸，导入整屏 JSON 或加载后端大屏时更新
     screenWidth: 1920,
-    screenHeight: 1080
+    screenHeight: 1080,
+    // 当前大屏标识：保存到后端与 localStorage 兜底缓存都用它
+    currentScreenId: 'screen_main',
+    currentScreenName: '我的大屏',
+    // 整屏背景与主题，随 ScreenConfig 一起持久化
+    background: { color: '#0b1a3a' } as ScreenBackground,
+    theme: 'dark' as ThemeMode,
+    // 后端大屏列表（只含 id / name / updatedAt）
+    screens: [] as ScreenMeta[]
   }),
   actions: {
     /** 按类型新增组件，返回新组件实例 */
@@ -118,8 +171,10 @@ export const useScreenStore = defineStore('screen', {
       if (!widget) return
       widget.dataConfig = dataConfig
     },
-    /** 导入整屏 JSON：替换组件列表并更新画布尺寸 */
+    /** 导入整屏 JSON：替换组件列表、画布尺寸与当前大屏标识 */
     loadScreen(screen: {
+      id: string
+      name: string
       width: number
       height: number
       widgets: Widget[]
@@ -127,7 +182,157 @@ export const useScreenStore = defineStore('screen', {
       this.widgets = screen.widgets
       this.screenWidth = screen.width
       this.screenHeight = screen.height
+      this.currentScreenId = screen.id
+      this.currentScreenName = screen.name
       this.selectedId = screen.widgets[0]?.id ?? null
+    },
+    /**
+     * 用后端返回的整屏配置替换当前画布。
+     * 结构非法（非对象 / widgets 不是数组）时返回 false 且不改任何状态；
+     * 单个组件不合法时由 normalizePersistedWidget 丢弃，避免脏数据打断渲染。
+     */
+    applyScreenConfig(config: unknown): boolean {
+      if (!isRecord(config) || !Array.isArray(config.widgets)) return false
+
+      const widgets = config.widgets
+        .map((item, index) => normalizePersistedWidget(item, index))
+        .filter((item): item is Widget => item !== null)
+
+      const id =
+        typeof config.id === 'string' && config.id.trim()
+          ? config.id
+          : this.currentScreenId
+      const name =
+        typeof config.name === 'string' && config.name.trim()
+          ? config.name
+          : id
+      const width =
+        typeof config.width === 'number' &&
+        Number.isFinite(config.width) &&
+        config.width > 0
+          ? config.width
+          : this.screenWidth
+      const height =
+        typeof config.height === 'number' &&
+        Number.isFinite(config.height) &&
+        config.height > 0
+          ? config.height
+          : this.screenHeight
+
+      let background: ScreenBackground = { ...this.background }
+      const rawBackground = config.background
+      if (
+        isRecord(rawBackground) &&
+        typeof rawBackground.color === 'string' &&
+        rawBackground.color
+      ) {
+        const next: ScreenBackground = { color: rawBackground.color }
+        if (typeof rawBackground.image === 'string') {
+          next.image = rawBackground.image
+        }
+        const size = rawBackground.size
+        if (size === 'cover' || size === 'contain' || size === 'auto') {
+          next.size = size
+        }
+        background = next
+      }
+
+      const theme: ThemeMode =
+        config.theme === 'light' || config.theme === 'dark'
+          ? config.theme
+          : this.theme
+
+      this.widgets = widgets
+      this.screenWidth = width
+      this.screenHeight = height
+      this.background = background
+      this.theme = theme
+      this.currentScreenId = id
+      this.currentScreenName = name
+      this.selectedId = widgets[0]?.id ?? null
+      return true
+    },
+    /** 组装当前画布的 ScreenConfig，供 POST /api/screens 使用 */
+    buildScreenConfig(): ScreenConfig {
+      return {
+        id: this.currentScreenId,
+        name: this.currentScreenName,
+        width: this.screenWidth,
+        height: this.screenHeight,
+        background: { ...this.background },
+        theme: this.theme,
+        widgets: this.widgets,
+        updatedAt: new Date().toISOString()
+      }
+    },
+    /** 拉取大屏列表；接口失败返回 false，调用方保留 localStorage 缓存 */
+    async refreshScreens(): Promise<boolean> {
+      try {
+        const response = await fetch('/api/screens')
+        if (!response.ok) return false
+        const payload: unknown = await response.json()
+        if (!isRecord(payload) || !Array.isArray(payload.items)) return false
+
+        const items: ScreenMeta[] = []
+        for (const item of payload.items) {
+          if (!isRecord(item)) continue
+          const itemId = item.id
+          if (typeof itemId !== 'string' || !itemId) continue
+          items.push({
+            id: itemId,
+            name:
+              typeof item.name === 'string' && item.name ? item.name : itemId,
+            updatedAt:
+              typeof item.updatedAt === 'string' ? item.updatedAt : undefined
+          })
+        }
+        this.screens = items
+        return true
+      } catch {
+        // 网络错误 / 非 JSON 响应：由调用方回退本地缓存
+        return false
+      }
+    },
+    /** 按 id 加载整屏配置；失败返回 false，画布保持原样 */
+    async loadScreenById(id: string): Promise<boolean> {
+      if (!id) return false
+      try {
+        const response = await fetch(`/api/screens/${encodeURIComponent(id)}`)
+        if (!response.ok) return false
+        const payload: unknown = await response.json()
+        return this.applyScreenConfig(payload)
+      } catch {
+        return false
+      }
+    },
+    /** 保存当前画布到后端；成功后同步更新列表元信息 */
+    async saveScreen(): Promise<boolean> {
+      try {
+        const response = await fetch('/api/screens', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.buildScreenConfig())
+        })
+        if (!response.ok) return false
+
+        const payload: unknown = await response.json().catch(() => null)
+        const updatedAt =
+          isRecord(payload) && typeof payload.updatedAt === 'string'
+            ? payload.updatedAt
+            : new Date().toISOString()
+        const meta: ScreenMeta = {
+          id: this.currentScreenId,
+          name: this.currentScreenName,
+          updatedAt
+        }
+        this.screens = [
+          meta,
+          ...this.screens.filter((item) => item.id !== meta.id)
+        ]
+        return true
+      } catch {
+        return false
+      }
     }
   }
 })
@@ -205,6 +410,10 @@ export function initScreenPersistence(): void {
         const persistedWidth = parsed.screenWidth
         const persistedHeight = parsed.screenHeight
         const persistedSelectedId = parsed.selectedId
+        const persistedScreenId = parsed.currentScreenId
+        const persistedScreenName = parsed.currentScreenName
+        const persistedBackground = parsed.background
+        const persistedTheme = parsed.theme
 
         const screenWidth =
           typeof persistedWidth === 'number' &&
@@ -223,6 +432,24 @@ export function initScreenPersistence(): void {
           widgets.some((item) => item.id === persistedSelectedId)
             ? persistedSelectedId
             : null
+        const currentScreenId =
+          typeof persistedScreenId === 'string' && persistedScreenId
+            ? persistedScreenId
+            : store.currentScreenId
+        const currentScreenName =
+          typeof persistedScreenName === 'string' && persistedScreenName
+            ? persistedScreenName
+            : store.currentScreenName
+        const background: ScreenBackground =
+          isRecord(persistedBackground) &&
+          typeof persistedBackground.color === 'string' &&
+          persistedBackground.color
+            ? (persistedBackground as unknown as ScreenBackground)
+            : store.background
+        const theme: ThemeMode =
+          persistedTheme === 'light' || persistedTheme === 'dark'
+            ? persistedTheme
+            : store.theme
 
         // 用回调式 $patch：Widget.styleConfig 含 Record<string, unknown>，
         // 对象式 $patch 的 DeepPartial 推导会与 unknown 冲突
@@ -231,6 +458,10 @@ export function initScreenPersistence(): void {
           state.screenWidth = screenWidth
           state.screenHeight = screenHeight
           state.selectedId = selectedId
+          state.currentScreenId = currentScreenId
+          state.currentScreenName = currentScreenName
+          state.background = background
+          state.theme = theme
         })
       }
     }
@@ -252,7 +483,11 @@ export function initScreenPersistence(): void {
               widgets: state.widgets,
               screenWidth: state.screenWidth,
               screenHeight: state.screenHeight,
-              selectedId: state.selectedId
+              selectedId: state.selectedId,
+              currentScreenId: state.currentScreenId,
+              currentScreenName: state.currentScreenName,
+              background: state.background,
+              theme: state.theme
             })
           )
         } catch {
@@ -262,4 +497,23 @@ export function initScreenPersistence(): void {
     },
     { detached: true }
   )
+
+  // 后端为主：先拉列表，再加载当前屏；接口失败时保留上面的 localStorage 缓存
+  void bootstrapFromServer(store)
+}
+
+/**
+ * 后端可用时加载当前大屏。
+ * 列表为空（首次使用）或接口失败时保持本地状态，不白屏。
+ */
+async function bootstrapFromServer(
+  store: ReturnType<typeof useScreenStore>
+): Promise<void> {
+  const listReady = await store.refreshScreens()
+  if (!listReady || store.screens.length === 0) return
+
+  const target =
+    store.screens.find((item) => item.id === store.currentScreenId) ??
+    store.screens[0]
+  await store.loadScreenById(target.id)
 }
